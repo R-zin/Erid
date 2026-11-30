@@ -15,7 +15,11 @@ WORKDIR /app
 # what CI tests and audits is what ships. Regenerate after changing deps:
 #   uv export --frozen --no-dev --no-emit-project --format requirements-txt -o api/requirements.lock
 COPY requirements.lock .
-RUN pip install --no-deps --require-hashes -r requirements.lock
+RUN pip install --no-deps --require-hashes -r requirements.lock \
+    && pip uninstall -y pip
+# pip is only needed to build the image. Removing it drops its vendored
+# urllib3/msgpack/setuptools copies, which image scanners flag (the latest pip
+# still vendors a vulnerable setuptools), and leaves no installer in the image.
 
 COPY . .
 

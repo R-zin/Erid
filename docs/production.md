@@ -91,7 +91,7 @@ Copy the volume off the host as well (for example with a nightly `rsync` or `res
 | Origin checks | `/mcp` (per the MCP spec, against DNS rebinding) and WebSocket handshakes (cross-site hijacking) refuse browser origins outside `CORS_ORIGINS`. CLI and editor clients send no Origin and are unaffected. |
 | Log hygiene | `api_key`, `token`, `code` and `state` query values are redacted from access logs. MCP errors never include driver or SQL text. |
 | Containers | Non-root, read-only root filesystem, all capabilities dropped, seccomp `RuntimeDefault`, `restricted` Pod Security, NetworkPolicies. |
-| Supply chain | The API image installs `api/requirements.lock`: exactly the versions in `uv.lock`, hash-verified, `--no-deps`, kept in sync by a test. CI audits that file (pip-audit) and the dashboard's runtime npm dependencies. The first audit found 24 known vulnerabilities in `certifi`, `cryptography`, `mcp` and `pyjwt`; all are upgraded. |
+| Supply chain | The API image installs `api/requirements.lock`: exactly the versions in `uv.lock`, hash-verified, `--no-deps`, kept in sync by a test. CI audits that file (pip-audit), the dashboard's npm dependencies, and both built images (Trivy: fixable HIGH/CRITICAL OS and library vulnerabilities, non-root user). Images apply OS security updates at build time, and Dependabot proposes weekly grouped updates. The first audit found 24 known vulnerabilities in `certifi`, `cryptography`, `mcp` and `pyjwt`; all are upgraded. |
 
 ## File claims
 
@@ -175,4 +175,3 @@ What the numbers say:
 - **OAuth 2.1 resource-server auth for `/mcp`.** The spec's Protected Resource Metadata (RFC 9728). Today MCP clients use API keys or JWTs in headers, which every major client supports.
 - **Semantic (embedding) search.** Postgres full-text and trigram search remain.
 - **Error reporting** (Sentry or similar) and distributed tracing.
-- **Dev-tool CVEs in the dashboard toolchain.** vite and vitest need upgrading; the shipped dashboard is clean. npm 10.9.9 crashes resolving the upgrade, so it needs a newer npm.

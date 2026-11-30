@@ -1,0 +1,36 @@
+# Weekly dependency updates, grouped so each ecosystem is one PR to review.
+# Python deps live in uv.lock; after updating, CI's test_dependency_lock asks
+# for api/requirements.lock to be regenerated:
+#   uv export --frozen --no-dev --no-emit-project --format requirements-txt -o api/requirements.lock
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: weekly}
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule: {interval: weekly}
+    groups:
+      vscode:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: [/api, /web, /mcp-server]
+    schedule: {interval: weekly}

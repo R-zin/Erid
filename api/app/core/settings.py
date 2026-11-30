@@ -141,6 +141,12 @@ class Settings:
     secret_scanning: str = field(default_factory=lambda: os.getenv("ERID_SECRET_SCANNING", "redact"))
     # How long audit events are kept.
     audit_retention_days: int = field(default_factory=lambda: int(os.getenv("ERID_AUDIT_RETENTION_DAYS", "90")))
+    # Logging: "text" (default) or "json" (one object per line, for log
+    # pipelines); level; and the per-request access log (path without query
+    # string, with request ID). See app.core.logging.
+    log_format: str = field(default_factory=lambda: os.getenv("ERID_LOG_FORMAT", "text").strip().lower())
+    log_level: str = field(default_factory=lambda: os.getenv("ERID_LOG_LEVEL", "info"))
+    access_log: bool = field(default_factory=lambda: _env_flag("ERID_ACCESS_LOG", True))
     # Optional bearer token protecting GET /metrics (Prometheus). Empty leaves
     # it open; keep it off the public ingress either way.
     metrics_token: str = field(default_factory=lambda: os.getenv("ERID_METRICS_TOKEN", ""))

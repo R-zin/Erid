@@ -25,3 +25,5 @@ data:
   # The ingress controller is the only client (see networkpolicy.yaml), so its
   # X-Forwarded-For is trusted for the client address used by rate limits.
   FORWARDED_ALLOW_IPS: "*"
+  # One JSON object per log line (with request_id) for the cluster's log pipeline.
+  ERID_LOG_FORMAT: json

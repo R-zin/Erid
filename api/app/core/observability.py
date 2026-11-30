@@ -27,6 +27,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 from sqlalchemy import text
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.logging import log_access
 from app.core.settings import settings
 
 # Paths that must keep answering even when the replica is saturated: the
@@ -149,8 +150,11 @@ class TrafficMiddleware:
                 HTTP_INFLIGHT.set(state.inflight)
             route = _route_label(scope)
             method = scope.get("method", "GET")
+            elapsed = time.perf_counter() - start
             HTTP_REQUESTS.labels(method, route, str(status_holder["status"])).inc()
-            HTTP_LATENCY.labels(method, route).observe(time.perf_counter() - start)
+            HTTP_LATENCY.labels(method, route).observe(elapsed)
+            if not exempt:  # probes and scrapes would drown the log
+                log_access(scope, route, status_holder["status"], elapsed)
 
 
 def render_metrics() -> tuple[bytes, str]:

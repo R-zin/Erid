@@ -15,6 +15,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.core.logging import current_request_id
 from app.core.settings import settings
 from app.models.models import AuditEvent, Workspace
 from app.schemas.schemas import AuditEventOut
@@ -47,7 +48,7 @@ async def record(
                 target=(target or None) and target[:256],
                 outcome=outcome,
                 client_ip=(ip or None) and ip[:64],
-                detail=detail,
+                detail={**(detail or {}), "request_id": rid} if (rid := current_request_id()) else detail,
                 created_at=datetime.now(UTC),
             )
         )

@@ -27,6 +27,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 from sqlalchemy import text
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.logging import log_access
 from app.core.settings import settings
 
 # Paths that must keep answering even when the replica is saturated: the
@@ -45,6 +46,7 @@ SHED = Counter("erid_load_shed_total", "Requests or connections refused because 
 WEBSOCKETS = Gauge("erid_websocket_connections", "Open WebSocket connections")
 EVENTS = Counter("erid_events_emitted_total", "Workspace events emitted", ["type"])
 RATE_LIMITED = Counter("erid_rate_limited_total", "Requests rejected by a rate limit", ["scope"])
+TIMEOUTS = Counter("erid_timeouts_total", "Requests or queries cut off by a timeout", ["kind"])
 SECRETS_FOUND = Counter("erid_secrets_found_total", "Credentials found in written text by secret scanning", ["rule"])
 AUTH_FAILURES = Counter("erid_auth_failures_total", "Requests rejected for bad or missing credentials")
 DB_POOL_IN_USE = Gauge("erid_db_pool_connections_in_use", "Database connections checked out of the pool")
@@ -149,8 +151,11 @@ class TrafficMiddleware:
                 HTTP_INFLIGHT.set(state.inflight)
             route = _route_label(scope)
             method = scope.get("method", "GET")
+            elapsed = time.perf_counter() - start
             HTTP_REQUESTS.labels(method, route, str(status_holder["status"])).inc()
-            HTTP_LATENCY.labels(method, route).observe(time.perf_counter() - start)
+            HTTP_LATENCY.labels(method, route).observe(elapsed)
+            if not exempt:  # probes and scrapes would drown the log
+                log_access(scope, route, status_holder["status"], elapsed)
 
 
 def render_metrics() -> tuple[bytes, str]:

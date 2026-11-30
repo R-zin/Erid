@@ -81,6 +81,31 @@
         "title": "ActorIn",
         "type": "object"
       },
+      "ActorKeyRotated": {
+        "description": "Returned once when an actor's key rotates; the new key is shown only here.",
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "api_key": {
+            "title": "Api Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_id",
+          "name",
+          "api_key"
+        ],
+        "title": "ActorKeyRotated",
+        "type": "object"
+      },
       "ActorOut": {
         "properties": {
           "active": {
@@ -1993,6 +2018,60 @@
         ]
       }
     },
+    "/api/workspaces/{slug}/actors/me/rotate-key": {
+      "post": {
+        "description": "Rotate the calling actor's own key (shown once). The old key, and every\ntoken exchanged from it, stop working immediately.",
+        "operationId": "rotate_own_key_api_workspaces__slug__actors_me_rotate_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActorKeyRotated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyQuery": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rotate Own Key",
+        "tags": [
+          "context"
+        ]
+      }
+    },
     "/api/workspaces/{slug}/actors/{actor_id}": {
       "delete": {
         "description": "Revoke an actor (its keys, tokens and grants stop working).",
@@ -2128,6 +2207,70 @@
         "summary": "Create Oauth Invite",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/workspaces/{slug}/actors/{actor_id}/rotate-key": {
+      "post": {
+        "description": "Rotate any actor's key as an admin (e.g. after a leak). Shown once.",
+        "operationId": "rotate_actor_key_api_workspaces__slug__actors__actor_id__rotate_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "actor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Actor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActorKeyRotated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyQuery": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rotate Actor Key",
+        "tags": [
+          "context"
         ]
       }
     },

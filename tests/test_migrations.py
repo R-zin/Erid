@@ -66,3 +66,17 @@ async def test_new_migrations_downgrade_and_reapply(db_engine):
         version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
     assert {"rate_limits", "audit_events", "file_claims"} <= tables
     assert [version] == ScriptDirectory.from_config(cfg).get_heads()
+
+
+async def test_running_migrations_in_process_keeps_app_logging():
+    """Regression: alembic's fileConfig used to disable every existing logger,
+    silently muting the app's logs after startup migrations."""
+    import logging
+
+    from app.db.session import run_migrations
+
+    app_loggers = [logging.getLogger(n) for n in ("context_hub.access", "context_hub.audit", "context_hub.main")]
+    for log in app_loggers:
+        log.disabled = False
+    await asyncio.to_thread(run_migrations)
+    assert [log.name for log in app_loggers if log.disabled] == []

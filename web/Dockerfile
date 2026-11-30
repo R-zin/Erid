@@ -19,6 +19,12 @@ RUN npm run build   # emits web/dist
 # needs no root and works under Kubernetes runAsNonRoot.
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 
+# Pick up Alpine security fixes released since the base image was published,
+# then drop back to the image's unprivileged nginx user.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
 # Reverse-proxy config: server block + the http-context WebSocket upgrade map.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx.websocket.conf /etc/nginx/conf.d/websocket.conf

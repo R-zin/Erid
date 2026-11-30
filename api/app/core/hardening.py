@@ -22,6 +22,7 @@ secret-free access logs, and a production configuration gate.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -96,6 +97,42 @@ async def _reject(send: Send, status: int, detail: str) -> None:
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+class RequestTimeoutMiddleware:
+    """Answer 504 when an HTTP request runs past ERID_REQUEST_TIMEOUT_SECONDS.
+
+    A hung dependency then costs one request, not a worker slot (and an
+    in-flight slot) held forever. WebSockets are long-lived by design and
+    exempt. If the response already started, the request is just aborted.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        limit = settings.request_timeout_seconds
+        if scope["type"] != "http" or limit <= 0:
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            async with asyncio.timeout(limit):
+                await self.app(scope, receive, tracking_send)
+        except TimeoutError:
+            from app.core.observability import TIMEOUTS
+
+            TIMEOUTS.labels("request").inc()
+            logger.warning("request timed out after %.1fs: %s %s", limit, scope.get("method"), scope.get("path"))
+            if not started:
+                await _reject(send, 504, "request timed out")
 
 
 class NulByteGuard:

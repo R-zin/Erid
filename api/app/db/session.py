@@ -27,8 +27,16 @@ def _engine_options(url: str) -> dict:
         if settings.db_pgbouncer:
             # PgBouncer (transaction mode) hands each transaction a different
             # server connection, so server-side prepared statements can't be
-            # cached across them.
+            # cached across them. It also rejects unknown startup parameters,
+            # so the timeouts below are set on the database role instead.
             options["connect_args"] = {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
+        else:
+            guards = {
+                "statement_timeout": settings.db_statement_timeout_ms,
+                "lock_timeout": settings.db_lock_timeout_ms,
+                "idle_in_transaction_session_timeout": settings.db_idle_in_transaction_timeout_ms,
+            }
+            options["connect_args"] = {"server_settings": {k: str(v) for k, v in guards.items() if v > 0}}
     return options
 
 
@@ -71,6 +79,8 @@ def _run_migrations() -> None:
     from app.models import models  # noqa: F401
 
     cfg = Config(str(_API_ROOT / "alembic.ini"))
+    # Keep the app's logging: see migrations/env.py.
+    cfg.attributes["configure_logger"] = False
     # The direct URL: the migration lock is session-level, which a
     # transaction-pooling PgBouncer would not preserve.
     cfg.set_main_option("sqlalchemy.url", settings.direct_database_url)

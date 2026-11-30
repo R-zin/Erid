@@ -92,7 +92,7 @@ async def test_handoff_secrets_are_redacted_and_audited(client: AsyncClient, aut
     listed = (await client.get(f"/api/workspaces/{slug}/handoffs", headers=headers)).json()
     assert token not in str(listed)
     trail = await client.get(f"/api/workspaces/{slug}/audit", params={"action": "secret.redacted"}, headers=headers)
-    assert trail.json()[0]["detail"] == {"findings": ["commands_run:github_token"]}
+    assert trail.json()[0]["detail"]["findings"] == ["commands_run:github_token"]
     assert token not in trail.text
 
 

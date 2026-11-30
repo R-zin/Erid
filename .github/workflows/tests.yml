@@ -443,6 +443,37 @@ jobs:
         working-directory: web
         run: npm audit --omit=dev --audit-level=high
 
+  image-scan:
+    name: image-scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, web]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t erid-${{ matrix.image }}:scan ${{ matrix.image }}
+
+      - name: Scan for fixable HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: erid-${{ matrix.image }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          vuln-type: os,library
+          exit-code: "1"
+          format: table
+
+      - name: Check the image runs as non-root
+        run: |
+          user=$(docker image inspect erid-${{ matrix.image }}:scan --format '{{.Config.User}}')
+          echo "image user: '$user'"
+          test -n "$user" && test "$user" != "root" && test "$user" != "0"
+
   k8s-manifests:
     name: k8s-manifests (kubeconform)
     runs-on: ubuntu-latest
@@ -555,6 +586,28 @@ jobs:
           asyncio.run(main())
           PY
 
+      - name: Backup and restore round trip
+        run: |
+          set -euo pipefail
+          C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+          $C up -d backup
+          # The service backs up once at start; wait for that dump.
+          for i in $(seq 1 30); do
+            FILE=$($C exec -T backup sh -c 'ls /backups | grep -E "^erid-.*\.dump$" | tail -1' || true)
+            [ -n "$FILE" ] && break; sleep 2
+          done
+          test -n "$FILE"
+          # Take a fresh backup that includes the ci workspace's 30 tasks, then
+          # destroy them and restore.
+          $C exec -T backup sh /backup/backup.sh
+          FILE=$($C exec -T backup sh -c 'ls /backups | grep -E "^erid-.*\.dump$" | tail -1')
+          $C exec -T postgres psql -U postgres -d erid -c "DELETE FROM tasks"
+          ./infra/restore.sh "$FILE"
+          curl -skf https://localhost/health > /dev/null
+          COUNT=$($C exec -T postgres psql -U postgres -d erid -tAc "SELECT count(*) FROM tasks t JOIN workspaces w ON w.id = t.workspace_id WHERE w.slug = 'ci'")
+          echo "tasks in ci after restore: $COUNT"
+          test "$COUNT" = 30
+
       - name: Scale the API down and up
         run: |
           set -e
@@ -591,6 +644,7 @@ jobs:
       - jetbrains
       - compose-verify
       - security-audit
+      - image-scan
       - k8s-manifests
       - compose-prod-verify
     if: always()

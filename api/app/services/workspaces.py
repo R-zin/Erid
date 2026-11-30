@@ -16,6 +16,7 @@ from app.models.models import ROLE_GRANTS, Actor, ActorRole, Grant, Workspace
 from app.schemas.schemas import (
     ActorCreated,
     ActorIn,
+    ActorKeyRotated,
     ActorOut,
     ActorToken,
     WorkspaceCreated,
@@ -145,6 +146,30 @@ async def list_actors(db: AsyncSession, principal: Principal) -> list[ActorOut]:
     return [ActorOut.model_validate(a) for a in result.scalars().all()]
 
 
+async def rotate_actor_key(db: AsyncSession, principal: Principal, actor_id: uuid.UUID | None) -> ActorKeyRotated:
+    """Give an actor a new key (shown once). The old key, and every token
+    exchanged from it, stop working immediately.
+
+    ``actor_id=None`` rotates the caller's own key (actor credentials only).
+    """
+    from app.core.security import PrincipalKind  # security imports this module
+
+    workspace = principal.workspace
+    if actor_id is None:
+        if principal.kind != PrincipalKind.actor or not principal.actor_name:
+            raise Forbidden("only an actor credential can rotate its own key; use /actors/{id}/rotate-key as an admin")
+        stmt = select(Actor).where(Actor.workspace_id == workspace.id, Actor.name == principal.actor_name)
+    else:
+        stmt = select(Actor).where(Actor.workspace_id == workspace.id, Actor.id == actor_id)
+    actor = (await db.execute(stmt)).scalars().first()
+    if actor is None or not actor.active:
+        raise NotFound(f"actor '{actor_id or principal.actor_name}' not found")
+    raw = generate_api_key()
+    actor.key_hash = hash_api_key(raw)
+    await db.commit()
+    return ActorKeyRotated(actor_id=actor.id, name=actor.name, api_key=raw)
+
+
 async def delete_actor(db: AsyncSession, principal: Principal, actor_id: uuid.UUID) -> None:
     result = await db.execute(select(Actor).where(Actor.id == actor_id, Actor.workspace_id == principal.workspace.id))
     actor = result.scalars().first()
@@ -193,6 +218,7 @@ async def exchange_key_for_token(db: AsyncSession, slug: str, raw_key: str) -> A
             role=actor.role.value,
             name=actor.name,
             workspace_id=str(workspace.id),
+            key_fingerprint=key_fingerprint(actor.key_hash),
         )
 
     return ActorToken(access_token=token, expires_in=settings.jwt_ttl_seconds)

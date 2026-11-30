@@ -130,7 +130,7 @@ def log_access(scope: Scope, route: str, status: int, seconds: float) -> None:
         return
     client = scope.get("client")
     access_logger.info(
-        '%s %s -> %d in %.1fms',
+        "%s %s -> %d in %.1fms",
         scope.get("method", "GET"),
         scope.get("path", ""),
         status,

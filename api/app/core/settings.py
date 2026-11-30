@@ -103,6 +103,23 @@ class Settings:
             os.getenv("ERID_DIRECT_DATABASE_URL") or os.getenv("DATABASE_URL", _database_url_default())
         )
     )
+    # Server-side guards on every API connection (milliseconds; 0 disables):
+    # a runaway query is cancelled, a lock wait gives up, and a session left
+    # idle inside a transaction is terminated instead of pinning a connection
+    # and its locks. Not sent through PgBouncer (startup parameters); set them
+    # on the database role there: ALTER ROLE erid SET statement_timeout = '10s'.
+    db_statement_timeout_ms: int = field(
+        default_factory=lambda: int(os.getenv("ERID_DB_STATEMENT_TIMEOUT_MS", "10000"))
+    )
+    db_lock_timeout_ms: int = field(default_factory=lambda: int(os.getenv("ERID_DB_LOCK_TIMEOUT_MS", "5000")))
+    db_idle_in_transaction_timeout_ms: int = field(
+        default_factory=lambda: int(os.getenv("ERID_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS", "60000"))
+    )
+    # Longest an HTTP request may run before it is answered 504 (seconds; 0
+    # disables). WebSocket streams are exempt.
+    request_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("ERID_REQUEST_TIMEOUT_SECONDS", "30"))
+    )
     # Set when DATABASE_URL goes through PgBouncer in transaction mode:
     # disables asyncpg's prepared-statement caches, which that mode can't hold.
     db_pgbouncer: bool = field(default_factory=lambda: _env_flag("ERID_DB_PGBOUNCER", False))

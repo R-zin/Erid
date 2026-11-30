@@ -19,9 +19,13 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 config = context.config
 
-# Interpret the config file for Python logging.
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Interpret the config file for Python logging, but only when Alembic runs as
+# its own program (the CLI). When the API runs migrations at startup it sets
+# configure_logger=False: fileConfig's default disable_existing_loggers=True
+# would otherwise silently switch off every logger the app had already created
+# (access log, audit mirror, event-bus warnings) for the life of the process.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Autogenerate diffs against the ORM models.
 target_metadata = Base.metadata

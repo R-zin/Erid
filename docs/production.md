@@ -47,13 +47,41 @@ All state lives in Postgres, so any replica can serve any request.
 
 Each replica uses up to `ERID_DB_POOL_SIZE + ERID_DB_MAX_OVERFLOW` connections, plus 1 for LISTEN. Budget that against Postgres `max_connections`, or put PgBouncer in transaction mode in front (`ERID_DB_PGBOUNCER=1`) and give LISTEN and the migration lock a direct connection (`ERID_DIRECT_DATABASE_URL`).
 
+## Backups and restore
+
+**Docker Compose.** The prod overlay's `backup` service runs `pg_dump` (custom format) once at start and then every `BACKUP_INTERVAL_HOURS` (24). Dumps go into the `backups` volume, and those older than `BACKUP_KEEP_DAYS` (7) are pruned. A dump is kept only if `pg_restore --list` can read it, and a failed run leaves nothing behind.
+
+```bash
+./infra/restore.sh                              # list backups
+./infra/restore.sh erid-20261130T020000Z.dump   # stop API, restore, start, wait for /ready
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backup sh /backup/backup.sh   # back up now
+```
+
+Copy the volume off the host as well (for example with a nightly `rsync` or `restic`), because a disk failure takes local backups with it. CI's `compose-prod-verify` job takes a backup, deletes data, restores it and checks the data is back.
+
+**Kubernetes.** Use your managed Postgres's point-in-time recovery (RDS, Cloud SQL, Azure, Neon) or CloudNativePG's backups; they recover to any second, not just the last dump.
+
+## Timeouts and logging
+
+**Timeouts.**
+
+- Every API database connection runs with `statement_timeout` 10s, `lock_timeout` 5s and `idle_in_transaction_session_timeout` 60s (`ERID_DB_*_MS`). A runaway query or a session hanging inside a transaction can't hold a connection or its locks.
+- Behind PgBouncer, set these on the role instead: `ALTER ROLE erid SET statement_timeout = '10s'`, and the same for the other two.
+- HTTP requests running past `ERID_REQUEST_TIMEOUT_SECONDS` (30) get 504. A database timeout also returns 504, and any other database error is an opaque JSON 500, never SQL.
+
+**Logging.**
+
+- Every request and WebSocket carries an `X-Request-ID`. A sane incoming one is kept; otherwise one is generated. It's echoed in the response, stamped on every log line and stored in audit events.
+- `ERID_LOG_FORMAT=json` emits one JSON object per line (the Kubernetes ConfigMap sets it).
+- The access log records method, route, status, duration, client and request ID, and the path without its query string, so `?api_key=` never reaches the logs.
+
 ## Security controls
 
 | Control | What it does |
 | --- | --- |
 | Production mode (`ERID_ENV=production`) | Refuses to start with open workspaces, a missing or short admin token, no stable JWT keypair (tokens must verify on every replica), OAuth without a session secret, CORS `*`, or rate limits off. Development logs the same problems as warnings. Interactive docs are off unless `ERID_EXPOSE_DOCS=1`. |
 | Operator-only provisioning | `ERID_ADMIN_TOKEN` gates `POST /api/workspaces`. `ERID_PUBLIC_WORKSPACE_DIRECTORY=0` hides the workspace list. |
-| Token binding | Workspace-key JWTs carry the workspace id and a fingerprint of the key. Rotating the key, or deleting the workspace, kills them, and they never work on a new workspace that reuses the slug. |
+| Token binding and rotation | JWTs carry the workspace id and a fingerprint of the key they were exchanged from. Rotating the workspace key (`/rotate-key`) or an actor key (`/actors/me/rotate-key`, or `/actors/{id}/rotate-key` as an admin) revokes those tokens at once. They never work on a new workspace that reuses the slug. |
 | Rate limits | **Shared across replicas** (Postgres counters): key→token login, provisioning, claiming and OAuth, per client IP (`ERID_RATE_LIMIT_AUTH`). **Per replica**: general REST and MCP traffic per workspace and credential (`ERID_RATE_LIMIT_API`). 429 with `Retry-After`. |
 | Brute-force lockout | After `ERID_RATE_LIMIT_AUTH_FAILURES` rejected credentials, a client is refused for the rest of the window before further guesses are evaluated. Applies to REST, MCP, WebSockets and login. Valid requests pay no database round trip for this. |
 | Audit trail | `GET /api/workspaces/{slug}/audit` (admins): provisioning, claiming, key rotation, deletion, actor create/revoke, token issued/denied, OAuth login/invite, rejected credentials, secret findings. Each entry has the client IP and outcome. Kept `ERID_AUDIT_RETENTION_DAYS` days; never visible to a workspace that reuses a slug. |

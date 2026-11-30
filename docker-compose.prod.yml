@@ -12,6 +12,8 @@
 #     (ERID_ENV=production) refuses any other unsafe setting.
 #   * Postgres data lives in a named volume so `docker compose down` keeps it.
 #     Note: POSTGRES_PASSWORD only takes effect when the volume is first created.
+#   * A `backup` service takes verified pg_dump backups on a schedule into the
+#     `backups` volume (restore with ./infra/restore.sh).
 #   * The API runs as ERID_API_REPLICAS replicas (default 2); Caddy balances
 #     across them and retries another replica if one is down or restarting.
 
@@ -58,6 +60,28 @@ services:
     ports: !reset []
     restart: unless-stopped
 
+  # Scheduled pg_dump backups into the `backups` volume: one at start, then
+  # every BACKUP_INTERVAL_HOURS, keeping BACKUP_KEEP_DAYS. Each dump is
+  # verified readable before it's kept. Copy the volume off-host too (a disk
+  # failure takes local backups with it). Restore: ./infra/restore.sh
+  backup:
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/backup/loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: erid
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+    volumes:
+      - ./infra/backup:/backup:ro
+      - backups:/backups
+    restart: unless-stopped
+
   caddy:
     image: caddy:2.8-alpine
     depends_on:
@@ -79,5 +103,6 @@ services:
 
 volumes:
   pgdata:
+  backups:
   caddy_data:
   caddy_config:

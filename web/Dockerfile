@@ -3,7 +3,7 @@
 # nginx, which also proxies /api (REST + WebSocket) to the `api` service.
 
 # ---- build stage -------------------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 
 # Leverage the lockfile for reproducible builds and cache-friendly layering.

@@ -469,6 +469,8 @@ Base path `/api`, workspace-scoped under `/workspaces/{slug}`:
 | POST   | `/workspaces/{slug}/actors`   | admin| mint per-actor key (shown once)  |
 | GET    | `/workspaces/{slug}/actors`   | admin| list actors (never keys)         |
 | DELETE | `/workspaces/{slug}/actors/{id}`| admin | revoke an actor                |
+| POST   | `/workspaces/{slug}/actors/me/rotate-key`| actor | rotate your own key (old key and its tokens die) |
+| POST   | `/workspaces/{slug}/actors/{id}/rotate-key`| admin | rotate an actor's key       |
 | POST   | `/workspaces/{slug}/actors/{id}/oauth-invite`| admin | invite a Google/GitHub login to this actor (single-use) |
 | GET    | `/auth/{provider}/login?slug=[&invite=]`| — | start social login (see [admission](#social-login-google--github-admission)) |
 | POST   | `/workspaces/{slug}/token`    | key* | exchange a key for a JWT         |

@@ -23,7 +23,7 @@ fi
 
 if [[ "${ERID_ENV:-}" == "prod" ]]; then
   COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
-  SERVICES=(postgres api web caddy)
+  SERVICES=(postgres api web caddy backup)
   # api isn't published on a host port in prod; probe it from inside the container.
   health() {
     "${COMPOSE[@]}" exec -T api python -c \

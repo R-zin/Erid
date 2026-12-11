@@ -30,6 +30,7 @@ from app.schemas.schemas import (
     SLUG_PATTERN,
     ActorCreated,
     ActorIn,
+    ActorKeyRotated,
     ActorOut,
     ActorToken,
     AuditEventOut,
@@ -192,6 +193,41 @@ async def create_actor(
 async def list_actors(principal: Principal = Depends(ADMIN), db: AsyncSession = Depends(get_db)) -> list[ActorOut]:
     """List actors in the workspace (names, roles, status — never keys)."""
     return await ws_svc.list_actors(db, principal)
+
+
+@router.post("/workspaces/{slug}/actors/me/rotate-key", response_model=ActorKeyRotated)
+async def rotate_own_key(
+    request: Request, principal: Principal = Depends(READ), db: AsyncSession = Depends(get_db)
+) -> ActorKeyRotated:
+    """Rotate the calling actor's own key (shown once). The old key, and every
+    token exchanged from it, stop working immediately."""
+    rotated = await ws_svc.rotate_actor_key(db, principal, None)
+    await audit.record(
+        db,
+        "actor.key_rotated",
+        workspace=principal.workspace,
+        actor=principal.actor_name,
+        target=rotated.name,
+        ip=client_ip(request),
+    )
+    return rotated
+
+
+@router.post("/workspaces/{slug}/actors/{actor_id}/rotate-key", response_model=ActorKeyRotated)
+async def rotate_actor_key(
+    actor_id: uuid.UUID, request: Request, principal: Principal = Depends(ADMIN), db: AsyncSession = Depends(get_db)
+) -> ActorKeyRotated:
+    """Rotate any actor's key as an admin (e.g. after a leak). Shown once."""
+    rotated = await ws_svc.rotate_actor_key(db, principal, actor_id)
+    await audit.record(
+        db,
+        "actor.key_rotated",
+        workspace=principal.workspace,
+        actor=principal.actor_name,
+        target=rotated.name,
+        ip=client_ip(request),
+    )
+    return rotated
 
 
 @router.delete("/workspaces/{slug}/actors/{actor_id}", status_code=status.HTTP_204_NO_CONTENT)

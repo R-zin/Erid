@@ -189,7 +189,13 @@ async def resolve_credentials(
             actor_id = _actor_id_from_sub(claims["sub"])
             if actor_id is not None:
                 actor = await _find_actor_by_id(db, workspace, actor_id)
-                if actor is not None:
+                # A token exchanged from an actor key carries that key's
+                # fingerprint: rotating the key revokes it. (OAuth tokens, and
+                # tokens issued before fingerprints existed, carry none.)
+                kfp = claims.get("kfp")
+                if actor is not None and (
+                    kfp is None or secrets.compare_digest(str(kfp), key_fingerprint(actor.key_hash) or "")
+                ):
                     return await _actor_principal(actor, workspace)
             elif (
                 claims.get("role") == ActorRole.owner.value

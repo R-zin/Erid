@@ -229,6 +229,14 @@ class TokenRequest(InputModel):
     api_key: str = Field(min_length=1, max_length=512)
 
 
+class ActorKeyRotated(BaseModel):
+    """Returned once when an actor's key rotates; the new key is shown only here."""
+
+    actor_id: uuid.UUID
+    name: str
+    api_key: str
+
+
 class ActorCreated(ActorOut):
     """Returned once at minting; the raw API key is shown only here."""
 

@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
+from sqlalchemy.exc import DBAPIError
 from starlette.routing import Route
 
 from app.api.routes import auth, claims, context, context_misc
@@ -17,11 +18,13 @@ from app.core.hardening import (
     BodySizeLimitMiddleware,
     NulByteGuard,
     OriginGuardMiddleware,
+    RequestTimeoutMiddleware,
     SecurityHeadersMiddleware,
     check_configuration,
     install_log_redaction,
 )
-from app.core.observability import TrafficMiddleware, readiness, render_metrics
+from app.core.logging import RequestIdMiddleware, configure_logging
+from app.core.observability import TIMEOUTS, TrafficMiddleware, readiness, render_metrics
 from app.core.settings import settings
 from app.db import session as db_session
 from app.db.session import init_db
@@ -33,6 +36,7 @@ from app.services.event_bus import close_event_bus, get_event_bus
 from app.services.events import prune_events
 
 logger = logging.getLogger("context_hub.main")
+configure_logging()
 
 # How often the outbox is pruned of events older than the retention window.
 PRUNE_INTERVAL_SECS = 3600
@@ -91,11 +95,15 @@ app = FastAPI(
 # and the body limit wrap the app, then metrics + load shedding, then the
 # Origin guard, and CORS outermost so even refusals carry CORS headers the
 # dashboard can read.
+app.add_middleware(RequestTimeoutMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(NulByteGuard)
 app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(TrafficMiddleware)
 app.add_middleware(OriginGuardMiddleware)
+# The request ID is assigned just inside CORS (which stays outermost), so every
+# other layer, and everything it logs, sees it.
+app.add_middleware(RequestIdMiddleware)
 
 # The dashboard (web/) is served from a different origin. allow_origins=["*"]
 # with allow_credentials=True is invalid per the CORS spec, so enumerate the
@@ -122,6 +130,18 @@ async def _validation_error(_request: Request, exc: RequestValidationError) -> J
         for err in exc.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(DBAPIError)
+async def _database_error(request: Request, exc: DBAPIError) -> JSONResponse:
+    """A query cut off by statement/lock timeout is a 504, not an opaque 500."""
+    cause = type(getattr(exc, "orig", None)).__name__ + " " + str(getattr(exc, "orig", ""))
+    if any(m in cause for m in ("QueryCanceled", "LockNotAvailable", "canceling statement due to")):
+        TIMEOUTS.labels("database").inc()
+        logger.warning("database timeout on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=504, content={"detail": "database query timed out"})
+    logger.exception("database error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "internal server error"})
 
 
 @app.exception_handler(ServiceError)

@@ -1,0 +1,116 @@
+site_name: Erid
+site_description: A shared, real-time memory for AI coding agents. Claude Code, Cursor and Codex share tasks, decisions, handoffs and file claims.
+repo_url: https://github.com/R-zin/Erid
+repo_name: R-zin/Erid
+edit_uri: edit/main/docs/
+copyright: MIT licensed
+
+docs_dir: docs
+hooks:
+  - scripts/docs_hooks.py
+
+theme:
+  name: material
+  icon:
+    logo: material/brain
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - navigation.tracking
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.tooltips
+    - content.action.edit
+    - toc.follow
+
+plugins:
+  - search
+  - swagger-ui-tag
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Quickstart (5 minutes): getting-started/quickstart.md
+      - Connect your AI tool: getting-started/connect.md
+      - Core concepts: getting-started/concepts.md
+  - Guides:
+      - Coordinating with file claims: guides/file-claims.md
+      - Handing off between sessions: guides/handoffs.md
+      - Editor plugins and auto-presence: guides/editors.md
+      - Users, roles and keys: guides/access.md
+  - Deploy:
+      - Choosing a setup: deploy/index.md
+      - Docker Compose (single server): deploy/compose.md
+      - Kubernetes (autoscaling): deploy/kubernetes.md
+      - Launch checklist: deploy/launch-checklist.md
+  - Operate:
+      - Monitoring and logs: operate/monitoring.md
+      - Backups and restore: operate/backups.md
+      - Scaling and performance: operate/scaling.md
+      - Troubleshooting: operate/troubleshooting.md
+  - Security: security.md
+  - Reference:
+      - API explorer (try it): reference/api.md
+      - MCP tools: reference/mcp-tools.md
+      - Configuration: reference/configuration.md
+      - Real-time events: reference/events.md
+  - Development:
+      - Architecture: development/architecture.md
+      - Testing: development/testing.md
+  - Changelog: changelog.md

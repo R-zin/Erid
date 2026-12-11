@@ -22,3 +22,6 @@ web/.vite/
 # local data
 *.db
 dump.rdb
+
+# MkDocs build output
+site/

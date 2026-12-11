@@ -32,7 +32,7 @@
 
 ## v0.2.0: production readiness
 
-Full details: [`docs/production.md`](docs/production.md).
+Full details: the Deploy, Operate and Security sections of the documentation (`docs/`).
 
 ### Scaling and autoscaling
 - Stateless API replicas: Alembic serialized by an advisory lock (concurrent

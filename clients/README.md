@@ -1,5 +1,7 @@
 # Erid — Client Setup
 
+> Step-by-step setup with tabs for every tool is in the documentation: [Connect your AI tool](../docs/getting-started/connect.md).
+
 The API serves MCP over **Streamable HTTP at `/mcp`**, so an AI tool connects
 by URL with nothing installed locally. Two headers configure it:
 

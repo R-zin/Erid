@@ -443,6 +443,26 @@ jobs:
         working-directory: web
         run: npm audit --omit=dev --audit-level=high
 
+  docs:
+    name: docs (strict build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup uv + Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      # --strict fails on broken links, missing pages and bad references.
+      - name: Build the documentation site
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+        run: uv run --frozen --group docs mkdocs build --strict
+
   image-scan:
     name: image-scan (Trivy)
     runs-on: ubuntu-latest
@@ -644,6 +664,7 @@ jobs:
       - jetbrains
       - compose-verify
       - security-audit
+      - docs
       - image-scan
       - k8s-manifests
       - compose-prod-verify

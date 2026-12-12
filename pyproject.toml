@@ -3,17 +3,17 @@ name = "erid"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.140.0",
-    "sqlalchemy>=2.0.51",
+    "fastapi>=0.165.2",
+    "sqlalchemy>=2.1.10",
     "mcp>=1.30,<2",
     "uvicorn[standard]>=0.34.0",
-    "pydantic>=2.10.0",
-    "asyncpg>=0.30.0",
-    "httpx>=0.28.0",
-    "python-dotenv>=1.0.0",
+    "pydantic>=2.14.4",
+    "asyncpg>=0.32.0",
+    "httpx>=0.29.0",
+    "python-dotenv>=1.2.4",
     "aiosqlite>=0.22.1",
-    "greenlet>=3.5.4",
-    "alembic>=1.18.5",
+    "greenlet>=3.5.6",
+    "alembic>=1.20.1",
     "websockets>=16.1.1",
     "pyjwt>=2.15.1",
     "cryptography>=50.0.2",
@@ -23,11 +23,11 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.100",
+    "hypothesis>=6.170.33",
     "pip-audit>=2.7",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
-    "ruff>=0.16.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
 ]
 docs = [
     "mkdocs-material>=9.5",

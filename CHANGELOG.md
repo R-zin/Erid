@@ -1,35 +1,5 @@
 # Changelog
 
-## Unreleased: production hardening, round 2
-
-- **Bug: app logging was silently disabled after startup migrations.**
-  Alembic's `fileConfig` defaults to `disable_existing_loggers=True`, which
-  muted every app logger (event-bus warnings, housekeeping errors, the audit
-  mirror) for the life of each production process. Fixed, with a regression
-  test.
-- **Request IDs and logs:**
-  - `X-Request-ID` on every request, in logs and in audit events.
-  - JSON logs (`ERID_LOG_FORMAT=json`).
-  - An access log that never records query strings, so `?api_key=` stays out
-    of logs; uvicorn's own access log is off in the image.
-- **Timeouts:**
-  - Database `statement_timeout`, `lock_timeout` and
-    `idle_in_transaction_session_timeout` on every connection.
-  - HTTP requests time out with a 504 after 30s.
-  - Database timeouts return 504; other database errors return an opaque 500.
-- **Key rotation:** actors rotate their own key
-  (`/actors/me/rotate-key`), and admins rotate any actor's. Rotation revokes
-  every token minted from the old key.
-- **Backups:** scheduled, verified `pg_dump` backups in the production Compose
-  setup, plus `infra/restore.sh`. CI runs a backup, deletes data, restores it
-  and checks it's back.
-- **Supply chain:**
-  - vite 6.4.6, vitest 4.1.12, and overrides for `nanoid` and
-    `source-map-js`: the dashboard's npm audit is clean (it had 5, 3 high).
-  - Dependabot (uv, npm, Actions, Docker).
-  - A Trivy scan of both images in CI.
-  - Images apply OS security updates at build time.
-
 ## v0.2.0: production readiness
 
 Full details: the Deploy, Operate and Security sections of the documentation (`docs/`).
@@ -74,6 +44,47 @@ Full details: the Deploy, Operate and Security sections of the documentation (`d
   round-trip, multi-process cluster tests, deployment manifest checks, load test
   script; CI adds a load smoke, dependency audits, kubeconform and a production
   Compose run with 3 replicas.
+
+### Production hardening, round 2
+
+- **Bug: app logging was silently disabled after startup migrations.**
+  Alembic's `fileConfig` defaults to `disable_existing_loggers=True`, which
+  muted every app logger (event-bus warnings, housekeeping errors, the audit
+  mirror) for the life of each production process. Fixed, with a regression
+  test.
+- **Request IDs and logs:**
+  - `X-Request-ID` on every request, in logs and in audit events.
+  - JSON logs (`ERID_LOG_FORMAT=json`).
+  - An access log that never records query strings, so `?api_key=` stays out
+    of logs; uvicorn's own access log is off in the image.
+- **Timeouts:**
+  - Database `statement_timeout`, `lock_timeout` and
+    `idle_in_transaction_session_timeout` on every connection.
+  - HTTP requests time out with a 504 after 30s.
+  - Database timeouts return 504; other database errors return an opaque 500.
+- **Key rotation:** actors rotate their own key
+  (`/actors/me/rotate-key`), and admins rotate any actor's. Rotation revokes
+  every token minted from the old key.
+- **Backups:** scheduled, verified `pg_dump` backups in the production Compose
+  setup, plus `infra/restore.sh`. CI runs a backup, deletes data, restores it
+  and checks it's back.
+- **Supply chain:**
+  - vite 6.4.6, vitest 4.1.12, and overrides for `nanoid` and
+    `source-map-js`: the dashboard's npm audit is clean (it had 5, 3 high).
+  - Dependabot (uv, npm, Actions, Docker).
+  - A Trivy scan of both images in CI.
+  - Images apply OS security updates at build time.
+
+### Documentation
+- A documentation site (MkDocs Material) for people new to Erid: a 5-minute
+  quickstart, setup tabs for Claude Code, Cursor, VS Code and Codex, guides,
+  deploy and operate runbooks, troubleshooting by symptom, and a reference for
+  every setting, MCP tool and event.
+- An interactive API explorer built from `api/openapi.json`.
+- Published to GitHub Pages from `main` by `.github/workflows/docs.yml`; CI
+  builds it with `--strict` and `tests/test_docs.py` keeps the references
+  complete.
+- The README is now a short entry point that links into the site.
 
 ## v0.1.0: soft launch
 

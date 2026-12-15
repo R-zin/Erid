@@ -84,6 +84,7 @@ async def lifespan(app: FastAPI):
 _docs = settings.expose_docs
 app = FastAPI(
     title="AI Context Hub API",
+    version="0.2.0",
     lifespan=lifespan,
     # Interactive docs are off in production unless ERID_EXPOSE_DOCS=1.
     docs_url="/docs" if _docs else None,

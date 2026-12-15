@@ -23,7 +23,7 @@ resources:
 images:
   - name: erid-api
     newName: ghcr.io/r-zin/erid-api
-    newTag: v0.1.0
+    newTag: v0.2.0
   - name: erid-web
     newName: ghcr.io/r-zin/erid-web
-    newTag: v0.1.0
+    newTag: v0.2.0

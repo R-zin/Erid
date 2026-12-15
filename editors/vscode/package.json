@@ -2,7 +2,7 @@
   "name": "ai-context-hub",
   "displayName": "AI Context Hub",
   "description": "Live shared workspace context (tasks, decisions, presence) in your editor. Connects to an AI Context Hub backend over a local Python hub-bridge subprocess.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ai-context-hub",
   "license": "MIT",
   "private": true,

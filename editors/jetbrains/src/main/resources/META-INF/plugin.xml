@@ -6,7 +6,7 @@
     <id>dev.erid.hub</id>
     <name>AI Context Hub</name>
     <vendor>ai-context-hub</vendor>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <description><![CDATA[
         Shared real-time workspace context (tasks, decisions, presence) for AI
         coding tools, backed by the AI Context Hub bridge.

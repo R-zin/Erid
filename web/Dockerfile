@@ -17,7 +17,7 @@ RUN npm run build   # emits web/dist
 # ---- serve stage -------------------------------------------------------------
 # Unprivileged nginx: runs as uid 101 and listens on 8080, so the container
 # needs no root and works under Kubernetes runAsNonRoot.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 # Pick up Alpine security fixes released since the base image was published,
 # then drop back to the image's unprivileged nginx user.

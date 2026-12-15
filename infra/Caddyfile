@@ -17,14 +17,21 @@
 	handle @api {
 		reverse_proxy {
 			# Every API replica: re-resolve the compose service's A records so
-			# replicas added or removed with --scale are picked up.
+			# replicas added or removed with --scale are picked up within 1s.
 			dynamic a api 8000 {
-				refresh 5s
+				refresh 1s
 			}
 			lb_policy least_conn
-			# If a replica is down or restarting, retry another for up to 5s.
-			lb_try_duration 5s
-			lb_try_interval 250ms
+			# After a scale-down, a removed replica's address can still be in
+			# the list for up to a refresh, and connecting to a vanished
+			# address hangs instead of failing. Give up on it after 1s (a live
+			# replica on the compose network answers in milliseconds) and keep
+			# trying the others for up to 10s, so scaling never surfaces 502s.
+			lb_try_duration 10s
+			lb_try_interval 100ms
+			transport http {
+				dial_timeout 1s
+			}
 			# Passive health: take a replica out for 30s after failures or
 			# load-shedding 503s.
 			fail_duration 30s

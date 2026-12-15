@@ -628,19 +628,33 @@ jobs:
           echo "tasks in ci after restore: $COUNT"
           test "$COUNT" = 30
 
-      - name: Scale the API down and up
+      # Clients must not notice scaling: every request in a burst sent right
+      # after each scale change has to succeed (no waiting for things to settle).
+      - name: Scale the API down and up without failed requests
         run: |
-          set -e
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-recreate --scale api=1 api
-          for i in $(seq 1 20); do curl -skf https://localhost/health > /dev/null && break; sleep 1; done
-          curl -skf https://localhost/health
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-recreate --scale api=4 api
+          set -euo pipefail
+          C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+          burst() {
+            local failed=0
+            for i in $(seq 1 40); do
+              code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 https://localhost/api/workspaces/ci-scale/tasks -H "X-API-Key: $CI_KEY" || echo 000)
+              [ "$code" = "200" ] || { echo "request $i -> $code"; failed=$((failed + 1)); }
+              sleep 0.1
+            done
+            echo "$1: $failed of 40 requests failed"
+            [ "$failed" = 0 ]
+          }
+          CI_KEY=$(curl -skf -XPOST 'https://localhost/api/workspaces?slug=ci-scale' -H "X-Admin-Token: $ERID_ADMIN_TOKEN" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["api_key"])')
+          $C up -d --no-recreate --scale api=1 api
+          burst "right after scaling 3 -> 1"
+          $C up -d --no-recreate --scale api=4 api
           for i in $(seq 1 60); do
-            ready=$(docker compose -f docker-compose.yml -f docker-compose.prod.yml ps api --format '{{.Health}}' | grep -c healthy || true)
+            ready=$($C ps api --format '{{.Health}}' | grep -c healthy || true)
             [ "$ready" = "4" ] && break; sleep 2
           done
           [ "$ready" = "4" ]
-          for i in $(seq 1 20); do curl -skf https://localhost/health > /dev/null; done
+          burst "right after scaling 1 -> 4"
 
       - name: Dump logs on failure
         if: failure()
